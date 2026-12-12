@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -14,20 +14,12 @@ from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from Python_Code.input_validation import read_battery_measurements
 
-# FIX: one folder name used everywhere, so saving charts never fails
-REPORT_FOLDER = "Main/Main-Reports"
-os.makedirs(REPORT_FOLDER, exist_ok=True)
+PROJECT_ROOT = Path(__file__).resolve().parent
+REPORT_FOLDER = PROJECT_ROOT / "Main" / "Main-Reports"
+REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
 
-# Load the EV battery dataset
-df = pd.read_csv("Dataset/EV_Battery_Dataset.csv")
-print(df.head())
-print("\nDataset shape:", df.shape)
-print("\nMissing values:\n", df.isnull().sum())
-print("\nDuplicate rows:", df.duplicated().sum())
-print("\nBattery status counts:\n", df["Battery_Status"].value_counts())
-
-# Prepare the data
 feature_columns = [
     "Vehicle_Age_Months",
     "Total_Charging_Cycles",
@@ -37,6 +29,20 @@ feature_columns = [
 ]
 target_column = "SoH_Percent"
 
+# Load the EV battery dataset
+df = pd.read_csv(PROJECT_ROOT / "Dataset" / "EV_Battery_Dataset.csv")
+required_columns = feature_columns + [target_column, "Battery_Status"]
+missing_columns = [column for column in required_columns if column not in df.columns]
+if missing_columns:
+    raise ValueError(f"Dataset is missing required columns: {missing_columns}")
+
+print(df.head())
+print("\nDataset shape:", df.shape)
+print("\nMissing values:\n", df.isnull().sum())
+print("\nDuplicate rows:", df.duplicated().sum())
+print("\nBattery status counts:\n", df["Battery_Status"].value_counts())
+
+# Prepare the data
 for column in feature_columns + [target_column]:
     df[column] = df[column].fillna(df[column].median())
 df["Battery_Status"] = df["Battery_Status"].fillna(
@@ -51,7 +57,7 @@ plt.xlabel("Battery State of Health (%)")
 plt.ylabel("Number of batteries")
 plt.title("Battery State of Health")
 plt.tight_layout()
-plt.savefig(f"{REPORT_FOLDER}/soh_histogram.png")
+plt.savefig(REPORT_FOLDER / "soh_histogram.png")
 plt.show()
 plt.close()
 
@@ -60,7 +66,7 @@ plt.boxplot(df[target_column])
 plt.ylabel("Battery State of Health (%)")
 plt.title("State of Health Box Plot")
 plt.tight_layout()
-plt.savefig(f"{REPORT_FOLDER}/soh_boxplot.png")
+plt.savefig(REPORT_FOLDER / "soh_boxplot.png")
 plt.show()
 plt.close()
 
@@ -69,7 +75,7 @@ plt.figure(figsize=(7, 7))
 plt.pie(status_counts, labels=status_counts.index, autopct="%1.1f%%")
 plt.title("Battery Status")
 plt.tight_layout()
-plt.savefig(f"{REPORT_FOLDER}/battery_status_pie.png")
+plt.savefig(REPORT_FOLDER / "battery_status_pie.png")
 plt.show()
 plt.close()
 
@@ -81,7 +87,7 @@ sns.heatmap(
 )
 plt.title("Battery Feature Correlation")
 plt.tight_layout()
-plt.savefig(f"{REPORT_FOLDER}/correlation_heatmap.png")
+plt.savefig(REPORT_FOLDER / "correlation_heatmap.png")
 plt.show()
 plt.close()
 
@@ -149,16 +155,12 @@ print("Only four rows have the Replace Required label, so status results are lim
 
 # Predict using new battery measurements
 print("\nEnter the battery measurements (numbers only):")
-new_battery = pd.DataFrame(
-    [[
-        float(input("Vehicle age (months): ")),
-        float(input("Total charging cycles: ")),
-        float(input("Average temperature (C): ")),
-        float(input("Fast-charge ratio (0 to 1): ")),
-        float(input("Average discharge rate (C-rate): ")),
-    ]],
-    columns=feature_columns,
-)
+try:
+    measurements = read_battery_measurements()
+except ValueError as error:
+    raise SystemExit(f"Invalid prediction input: {error}") from error
+
+new_battery = pd.DataFrame([measurements], columns=feature_columns)
 
 soh_prediction = ridge_model.predict(new_battery)[0]
 soh_prediction = max(0, min(100, soh_prediction))
