@@ -1,5 +1,7 @@
 # EV Battery Health Prediction
-# Run from the main project folder with: python Python_Code/project.py
+# Run with: python Python_Code/project.py
+
+from pathlib import Path
 
 import pandas as pd
 import numpy as np
@@ -13,13 +15,39 @@ from sklearn.model_selection import KFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+if __package__:
+    from .input_validation import read_battery_measurements
+else:
+    from input_validation import read_battery_measurements
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPORT_FOLDER = PROJECT_ROOT / "Reports"
+REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
+
+feature_columns = [
+    "Vehicle_Age_Months",
+    "Total_Charging_Cycles",
+    "Avg_Temperature_C",
+    "Fast_Charge_Ratio",
+    "Avg_Discharge_Rate_C",
+]
+required_columns = feature_columns + ["SoH_Percent", "Battery_Status"]
+
 
 print("Stage 1: Problem definition")
 print("Learn to predict battery SoH (%) and status from the supplied dataset.")
 print("This synthetic-data project is not a battery safety test.")
 
 print("\nStage 2: Data collection")
-df = pd.read_csv("Dataset/EV_Battery_Dataset.csv")
+df = pd.read_csv(PROJECT_ROOT / "Dataset" / "EV_Battery_Dataset.csv")
+missing_columns = [
+    column for column in required_columns if column not in df.columns
+]
+if missing_columns:
+    raise ValueError(f"Dataset is missing required columns: {missing_columns}")
+for column in feature_columns + ["SoH_Percent"]:
+    df[column] = pd.to_numeric(df[column], errors="coerce")
+
 print("Dataset shape (rows, columns):", df.shape)
 print("Column names:", list(df.columns))
 print("\nFirst five rows:")
@@ -61,19 +89,11 @@ plt.table(
 )
 plt.title("Dataset summary")
 plt.tight_layout()
-plt.savefig("Reports/dataset_summary.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "dataset_summary.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
 print("\nStage 3: Data preparation")
-feature_columns = [
-    "Vehicle_Age_Months",
-    "Total_Charging_Cycles",
-    "Avg_Temperature_C",
-    "Fast_Charge_Ratio",
-    "Avg_Discharge_Rate_C",
-]
-required_columns = feature_columns + ["SoH_Percent", "Battery_Status"]
 rows_before = len(df)
 missing_before = int(df[required_columns].isna().sum().sum())
 duplicates_before = int(df.duplicated().sum())
@@ -133,7 +153,7 @@ plt.table(
 )
 plt.title("Data preparation checks")
 plt.tight_layout()
-plt.savefig("Reports/data_cleaning.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "data_cleaning.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -146,10 +166,10 @@ eda_df = df.copy()
 eda_df["Healthy"] = df["Battery_Status"] == "Healthy"
 eda_report = sv.analyze(eda_df, target_feat="Healthy")
 eda_report.show_html(
-    filepath="Reports/Sweetviz_EDA_Report.html",
+    filepath=str(REPORT_FOLDER / "Sweetviz_EDA_Report.html"),
     open_browser=False,
 )
-print("Sweetviz report saved: Reports/Sweetviz_EDA_Report.html")
+print("Sweetviz report saved:", REPORT_FOLDER / "Sweetviz_EDA_Report.html")
 
 plt.figure(figsize=(8, 5))
 sns.histplot(data=df, x="SoH_Percent", bins=30, color="#247ba0")
@@ -157,7 +177,7 @@ plt.title("Battery State of Health distribution")
 plt.xlabel("State of Health (%)")
 plt.ylabel("Number of records (rows)")
 plt.tight_layout()
-plt.savefig("Reports/soh_histogram.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "soh_histogram.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -167,7 +187,7 @@ plt.title("Battery State of Health box plot")
 plt.xlabel("State of Health (%)")
 plt.ylabel("Battery records")
 plt.tight_layout()
-plt.savefig("Reports/soh_boxplot.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "soh_boxplot.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -183,7 +203,7 @@ plt.title("Charging cycles and battery health")
 plt.xlabel("Total charging cycles (cycles)")
 plt.ylabel("State of Health (%)")
 plt.tight_layout()
-plt.savefig("Reports/cycles_vs_soh.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "cycles_vs_soh.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -200,7 +220,7 @@ plt.title("Correlation between model inputs and SoH")
 plt.xlabel("Battery features and SoH")
 plt.ylabel("Battery features and SoH")
 plt.tight_layout()
-plt.savefig("Reports/correlation_heatmap.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "correlation_heatmap.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -211,7 +231,7 @@ plt.title("Battery status counts")
 plt.xlabel("Status from Battery_Status")
 plt.ylabel("Number of records (rows)")
 plt.tight_layout()
-plt.savefig("Reports/battery_status_counts.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "battery_status_counts.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -225,7 +245,7 @@ plt.pie(
 )
 plt.title("Battery status share")
 plt.tight_layout()
-plt.savefig("Reports/battery_status_pie.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "battery_status_pie.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -236,7 +256,7 @@ plt.title("Records by battery type")
 plt.xlabel("Battery type (category)")
 plt.ylabel("Number of records (rows)")
 plt.tight_layout()
-plt.savefig("Reports/battery_type_bar.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "battery_type_bar.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -272,7 +292,7 @@ plt.table(
 )
 plt.title("Selected inputs and targets")
 plt.tight_layout()
-plt.savefig("Reports/feature_split.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "feature_split.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -341,7 +361,7 @@ plt.xlabel("Total charging cycles (cycles)")
 plt.ylabel("State of Health (%)")
 plt.legend()
 plt.tight_layout()
-plt.savefig("Reports/simple_regression_line.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "simple_regression_line.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -451,7 +471,7 @@ plt.table(
 )
 plt.title("Regression test metrics")
 plt.tight_layout()
-plt.savefig("Reports/model_results.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "model_results.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -465,7 +485,7 @@ plt.table(
 )
 plt.title("Train score and test score")
 plt.tight_layout()
-plt.savefig("Reports/train_test_scores.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "train_test_scores.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -479,7 +499,7 @@ plt.table(
 )
 plt.title("Classification test metrics")
 plt.tight_layout()
-plt.savefig("Reports/classification_metrics.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "classification_metrics.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -496,7 +516,7 @@ plt.title("Confusion matrix")
 plt.xlabel("Predicted status")
 plt.ylabel("Actual status")
 plt.tight_layout()
-plt.savefig("Reports/confusion_matrix.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "confusion_matrix.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -562,7 +582,7 @@ plt.table(
 )
 plt.title("Five-fold cross-validation")
 plt.tight_layout()
-plt.savefig("Reports/cross_validation.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "cross_validation.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
@@ -586,29 +606,17 @@ plt.ylim(0, 105)
 plt.text(0, sample_actual + 1.5, f"{sample_actual:.2f} %", ha="center", fontweight="bold")
 plt.text(1, sample_prediction + 1.5, f"{sample_prediction:.2f} %", ha="center", fontweight="bold")
 plt.tight_layout()
-plt.savefig("Reports/sample_prediction.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "sample_prediction.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 
 print("\nStage 10: Deployment with user input")
 print("Enter five battery measurements from the dataset's named columns.")
-age_input = float(input("Vehicle age (months): "))
-cycles_input = float(input("Total charging cycles (cycles): "))
-temperature_input = float(input("Average temperature (°C): "))
-charge_input = float(input("Fast-charge ratio (0 to 1): "))
-discharge_input = float(input("Average discharge rate (C-rate): "))
-new_battery = pd.DataFrame(
-    [
-        [
-            age_input,
-            cycles_input,
-            temperature_input,
-            charge_input,
-            discharge_input,
-        ]
-    ],
-    columns=feature_columns,
-)
+try:
+    measurements = read_battery_measurements()
+except ValueError as error:
+    raise SystemExit(f"Invalid prediction input: {error}") from error
+new_battery = pd.DataFrame([measurements], columns=feature_columns)
 status_prediction = int(model3.predict(new_battery)[0])
 healthy_probability = model3.predict_proba(new_battery)[0][1] * 100
 soh_prediction = float(np.clip(model2.predict(new_battery)[0], 0, 100))
@@ -643,7 +651,7 @@ plt.ylabel("State of Health (%)")
 plt.ylim(0, 105)
 plt.text(0, soh_prediction + 1.5, f"{soh_prediction:.2f} %", ha="center", fontweight="bold")
 plt.tight_layout()
-plt.savefig("Reports/deployment_prediction.png", dpi=160, bbox_inches="tight")
+plt.savefig(REPORT_FOLDER / "deployment_prediction.png", dpi=160, bbox_inches="tight")
 plt.show()
 plt.close()
 

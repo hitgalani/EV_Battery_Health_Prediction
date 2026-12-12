@@ -68,10 +68,8 @@ This is a **long-term learning project**. It grows as we learn, one semester at 
 ### Planned for Semester 4
 - Learn unsupervised learning and add it to this project
 - Learn deployment and make the model usable outside the terminal
-- Add friendly input checks (for example, reject a fast-charge ratio above 1)
 - Replace the dataset with a better one that has enough examples of every status
 - Handle class imbalance properly
-- Add screenshots and clearer charts to this README
 
 > The Semester 4 plan may change as we learn. This README is updated whenever the project changes (see [Changelog](#-changelog)).
 
@@ -132,6 +130,16 @@ The data is **very unbalanced**: **9,996** `Healthy` rows and only **4** `Replac
 
 - 📊 [Project report (HTML)](Reports/EV_Battery_Project_Report.html)
 - 🍬 [Sweetviz EDA report (HTML)](Reports/Sweetviz_EDA_Report.html)
+
+### Screenshots
+
+The committed reports include representative model results and evaluation plots:
+
+![Regression model results](Reports/model_results.png)
+
+![Classification confusion matrix](Reports/confusion_matrix.png)
+
+![State of health distribution](Reports/soh_histogram.png)
 
 ---
 
@@ -204,13 +212,18 @@ EV_Battery_Health_Prediction/
 ├── Dataset/
 │   └── EV_Battery_Dataset.csv
 ├── Python_Code/
-│   └── project.py            # main script (Version 1)
+│   ├── __init__.py
+│   ├── project.py            # main script (Version 1)
+│   └── input_validation.py   # shared input checks
 ├── Reports/                  # charts (.png) and HTML reports
-├── Main/      # extra report outputs
+├── Main/                     # outputs from the additional scripts
 ├── Learning_Website/         # offline beginner guide with images
 ├── main.py                   # additional script
 ├── main2.py                  # additional script
+├── tests/                    # input validation tests
+├── .github/workflows/        # automated checks
 ├── requirements.txt
+├── LICENSE
 ├── README.md
 └── .gitignore
 ```
@@ -218,9 +231,14 @@ EV_Battery_Health_Prediction/
 | File / folder | What it is |
 |---|---|
 | `Python_Code/project.py` | The main script. It does everything in the workflow above, from loading to prediction |
+| `Python_Code/input_validation.py` | Shared validation for interactive prediction measurements |
 | `Reports/` | Saved charts, the project report and the Sweetviz EDA report |
 | `Learning_Website/` | An offline beginner guide with images |
-| `requirements.txt` | Exact library versions |
+| `Main/` | Outputs from the two additional example scripts |
+| `tests/` | Tests for prediction input validation |
+| `.github/workflows/tests.yml` | GitHub Actions checks and end-to-end run |
+| `requirements.txt` | Exact dependency versions |
+| `LICENSE` | MIT license for the project code; dataset terms are separate |
 
 Models are trained inside the script every time it runs. No separate saved model file exists yet (deployment is planned for Semester 4).
 
@@ -243,14 +261,16 @@ py -3.12 -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 
-# 4. Run the project (from the project root folder)
+# 4. Run the project
 python Python_Code\project.py
 ```
 
 **Tips**
 - If PowerShell blocks activation, run `.\.venv\Scripts\python.exe Python_Code\project.py` directly.
-- Run from the **project root**, because the script uses project-relative paths.
+- Dataset and report paths are resolved relative to the script, so it can be launched from another working directory.
 - Charts open one at a time. **Close each chart window to continue.**
+
+On macOS or Linux, create the environment with `python3.12 -m venv .venv`, activate it with `source .venv/bin/activate`, then install the requirements and run `python Python_Code/project.py`.
 
 ### Prediction prompts
 
@@ -263,6 +283,18 @@ python Python_Code\project.py
 | Average discharge rate | C-rate | 1.49 |
 
 The program prints the battery status, predicted SoH (%), probability of Healthy, and a short educational advice line.
+
+Prediction inputs must be finite numbers. Vehicle age, cycle count, and discharge rate cannot be negative; the fast-charge ratio must be between 0 and 1.
+
+### Tests
+
+Run the input validation tests with:
+
+```shell
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs these tests and a headless end-to-end execution of the main script on pushes and pull requests.
 
 ---
 
@@ -321,7 +353,7 @@ Thanks to our teachers at SBCCAS, [Kaggle](https://www.kaggle.com/datasets/bertn
 
 ⭐ If this project helps you learn, please star the repo. **Star or watch** it to see updates.
 
-> 📜 **License:** not yet chosen. Add a `LICENSE` file and check the Kaggle dataset's license before sharing widely.
+> 📜 **License:** project code is licensed under MIT. The Kaggle dataset and other third-party materials are not covered by this license; their terms were not verified as part of this audit.
 
 ---
 

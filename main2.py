@@ -1,7 +1,8 @@
 # EV BATTERY HEALTH PREDICTION PROJECT
 # Uses only: pandas, numpy, matplotlib, seaborn, scikit-learn, sweetviz
 
-import os
+from pathlib import Path
+
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -19,14 +20,30 @@ from sklearn.metrics import (
     confusion_matrix
 )
 
+from Python_Code.input_validation import read_battery_measurements
+
 # ---------------------------------------------------------
 # 1. Load dataset
 # ---------------------------------------------------------
-# FIX: one folder name used everywhere, so saving files never fails
-REPORT_FOLDER = "Main/Main-2-Reports"
-os.makedirs(REPORT_FOLDER, exist_ok=True)
+PROJECT_ROOT = Path(__file__).resolve().parent
+REPORT_FOLDER = PROJECT_ROOT / "Main" / "Main-2-Reports"
+REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_csv("Dataset/EV_Battery_Dataset.csv")
+features = [
+    "Vehicle_Age_Months",
+    "Total_Charging_Cycles",
+    "Avg_Temperature_C",
+    "Fast_Charge_Ratio",
+    "Avg_Discharge_Rate_C"
+]
+target_reg = "SoH_Percent"
+target_class = "Battery_Status"
+required = features + [target_reg, target_class]
+
+df = pd.read_csv(PROJECT_ROOT / "Dataset" / "EV_Battery_Dataset.csv")
+missing_columns = [col for col in required if col not in df.columns]
+if missing_columns:
+    raise ValueError(f"Dataset is missing required columns: {missing_columns}")
 
 print("\nDATASET")
 print(df.head())
@@ -42,21 +59,6 @@ print("\nUnique values:\n", df.nunique())
 # ---------------------------------------------------------
 # 2. Clean data
 # ---------------------------------------------------------
-features = [
-    "Vehicle_Age_Months",
-    "Total_Charging_Cycles",
-    "Avg_Temperature_C",
-    "Fast_Charge_Ratio",
-    "Avg_Discharge_Rate_C"
-]
-target_reg = "SoH_Percent"
-target_class = "Battery_Status"
-required = features + [target_reg, target_class]
-
-missing_columns = [col for col in required if col not in df.columns]
-if missing_columns:
-    raise ValueError("Missing dataset columns: " + str(missing_columns))
-
 for col in features + [target_reg]:
     df[col] = pd.to_numeric(df[col], errors="coerce")
 
@@ -327,16 +329,10 @@ plt.close()
 # ---------------------------------------------------------
 print("\nEnter new battery measurements (numbers only).")
 try:
-    new_battery = pd.DataFrame([{
-        "Vehicle_Age_Months": float(input("Vehicle age (months): ")),
-        "Total_Charging_Cycles": float(input("Total charging cycles: ")),
-        "Avg_Temperature_C": float(input("Average temperature (C): ")),
-        "Fast_Charge_Ratio": float(input("Fast-charge ratio (0 to 1): ")),
-        "Avg_Discharge_Rate_C": float(input("Average discharge rate (C-rate): "))
-    }], columns=features)
-
-    if not 0 <= new_battery.loc[0, "Fast_Charge_Ratio"] <= 1:
-        raise ValueError("Fast-charge ratio must be between 0 and 1.")
+    new_battery = pd.DataFrame(
+        [read_battery_measurements()],
+        columns=features,
+    )
 
     soh = float(np.clip(multiple_model.predict(new_battery)[0], 0, 100))
     status_number = int(class_model.predict(new_battery)[0])
